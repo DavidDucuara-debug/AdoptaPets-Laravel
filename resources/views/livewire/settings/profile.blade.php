@@ -1,117 +1,92 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 
 new class extends Component {
-    public string $name = '';
+    public string $nombre = '';
+    public string $apellido = '';
     public string $email = '';
+    public string $telefono = '';
+    public string $direccion = '';
+    public string $ciudad = '';
 
-    /**
-     * Mount the component.
-     */
     public function mount(): void
     {
-        $this->name = Auth::user()->name;
-        $this->email = Auth::user()->email;
+        $persona = Auth::user()->persona;
+
+        $this->nombre = $persona->nombre;
+        $this->apellido = $persona->apellido;
+        $this->email = (string) $persona->correo_electronico;
+        $this->telefono = (string) $persona->telefono;
+        $this->direccion = (string) $persona->direccion;
+        $this->ciudad = (string) $persona->ciudad;
     }
 
     /**
-     * Update the profile information for the currently authenticated user.
+     * Actualiza los datos personales del usuario autenticado.
      */
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+        $persona = $user->persona;
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-
+            'nombre' => ['required', 'string', 'max:150'],
+            'apellido' => ['required', 'string', 'max:100'],
             'email' => [
                 'required',
                 'string',
                 'lowercase',
                 'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($user->id)
+                'max:150',
+                Rule::unique('persona', 'correo_electronico')->ignore($persona->id_persona, 'id_persona'),
             ],
+            'telefono' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\s-]{7,20}$/'],
+            'direccion' => ['nullable', 'string', 'max:200'],
+            'ciudad' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user->fill($validated);
+        $persona->update([
+            'nombre' => $validated['nombre'],
+            'apellido' => $validated['apellido'],
+            'correo_electronico' => $validated['email'],
+            'telefono' => $validated['telefono'] ?: null,
+            'direccion' => $validated['direccion'] ?: null,
+            'ciudad' => $validated['ciudad'] ?: null,
+        ]);
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        $this->dispatch('profile-updated', name: $user->name);
-    }
-
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
-
-            return;
-        }
-
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
+        $this->dispatch('profile-updated', name: $persona->nombre_completo);
     }
 }; ?>
 
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-settings.layout heading="Profile" subheading="Update your name and email address">
+    <x-settings.layout heading="Perfil" subheading="Actualiza tus datos personales y de contacto">
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" label="{{ __('Name') }}" type="text" name="name" required autofocus autocomplete="name" />
+            <flux:input wire:model="nombre" label="Nombre" type="text" name="nombre" required autofocus autocomplete="given-name" />
 
-            <div>
-                <flux:input wire:model="email" label="{{ __('Email') }}" type="email" name="email" required autocomplete="email" />
+            <flux:input wire:model="apellido" label="Apellido" type="text" name="apellido" required autocomplete="family-name" />
 
-                @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail &&! auth()->user()->hasVerifiedEmail())
-                    <div>
-                        <p class="mt-2 text-sm text-gray-800">
-                            {{ __('Your email address is unverified.') }}
+            <flux:input wire:model="email" label="Correo electrónico" type="email" name="email" required autocomplete="email" />
 
-                            <button
-                                wire:click.prevent="resendVerificationNotification"
-                                class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                            >
-                                {{ __('Click here to re-send the verification email.') }}
-                            </button>
-                        </p>
+            <flux:input wire:model="telefono" label="Celular" type="tel" name="telefono" autocomplete="tel" />
 
-                        @if (session('status') === 'verification-link-sent')
-                            <p class="mt-2 text-sm font-medium text-green-600">
-                                {{ __('A new verification link has been sent to your email address.') }}
-                            </p>
-                        @endif
-                    </div>
-                @endif
-            </div>
+            <flux:input wire:model="direccion" label="Dirección" type="text" name="direccion" autocomplete="street-address" />
+
+            <flux:input wire:model="ciudad" label="Ciudad" type="text" name="ciudad" autocomplete="address-level2" />
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full">{{ __('Save') }}</flux:button>
+                    <flux:button variant="primary" type="submit" class="w-full">Guardar</flux:button>
                 </div>
 
                 <x-action-message class="me-3" on="profile-updated">
-                    {{ __('Saved.') }}
+                    Guardado.
                 </x-action-message>
             </div>
         </form>
-
-        <livewire:settings.delete-user-form />
     </x-settings.layout>
 </section>

@@ -1,94 +1,87 @@
 <?php
 
-use App\Models\User;
+use App\Actions\Auth\RegistrarAdoptante;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
 new #[Layout('components.layouts.auth')] class extends Component {
-    public string $name = '';
+    public string $nombre = '';
+    public string $apellido = '';
     public string $email = '';
+    public string $telefono = '';
     public string $password = '';
     public string $password_confirmation = '';
 
     /**
-     * Handle an incoming registration request.
+     * Procesa el registro de un nuevo adoptante.
      */
-    public function register(): void
+    public function register(RegistrarAdoptante $registrar): void
     {
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
-            'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
+            'nombre' => ['required', 'string', 'max:150'],
+            'apellido' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:150', 'unique:persona,correo_electronico'],
+            'telefono' => ['required', 'string', 'max:20', 'regex:/^[0-9+\s-]{7,20}$/'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ]);
 
-        $validated['password'] = Hash::make($validated['password']);
+        $usuario = $registrar->ejecutar($validated);
 
-        event(new Registered(($user = User::create($validated))));
+        event(new Registered($usuario));
 
-        Auth::login($user);
+        Auth::login($usuario);
+        Session::regenerate();
 
         $this->redirect(route('dashboard', absolute: false), navigate: true);
     }
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header title="Create an account" description="Enter your details below to create your account" />
+    <x-auth-header title="Crea tu cuenta" description="Regístrate para solicitar la adopción de una mascota" />
 
-    <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
 
     <form wire:submit="register" class="flex flex-col gap-6">
-        <!-- Name -->
-        <div class="grid gap-2">
-            <flux:input wire:model="name" id="name" label="{{ __('Name') }}" type="text" name="name" required autofocus autocomplete="name" placeholder="Full name" />
-        </div>
+        <flux:input wire:model="nombre" label="Nombre" type="text" name="nombre" required autofocus autocomplete="given-name" placeholder="Ana María" />
 
-        <!-- Email Address -->
-        <div class="grid gap-2">
-            <flux:input wire:model="email" id="email" label="{{ __('Email address') }}" type="email" name="email" required autocomplete="email" placeholder="email@example.com" />
-        </div>
+        <flux:input wire:model="apellido" label="Apellido" type="text" name="apellido" required autocomplete="family-name" placeholder="Pérez" />
 
-        <!-- Password -->
-        <div class="grid gap-2">
-            <flux:input
-                wire:model="password"
-                id="password"
-                label="{{ __('Password') }}"
-                type="password"
-                name="password"
-                required
-                autocomplete="new-password"
-                placeholder="Password"
-            />
-        </div>
+        <flux:input wire:model="email" label="Correo electrónico" type="email" name="email" required autocomplete="email" placeholder="nombre@correo.com" />
 
-        <!-- Confirm Password -->
-        <div class="grid gap-2">
-            <flux:input
-                wire:model="password_confirmation"
-                id="password_confirmation"
-                label="{{ __('Confirm password') }}"
-                type="password"
-                name="password_confirmation"
-                required
-                autocomplete="new-password"
-                placeholder="Confirm password"
-            />
-        </div>
+        <flux:input wire:model="telefono" label="Celular" type="tel" name="telefono" required autocomplete="tel" placeholder="3101234567" />
+
+        <flux:input
+            wire:model="password"
+            label="Contraseña"
+            type="password"
+            name="password"
+            required
+            autocomplete="new-password"
+            placeholder="Contraseña"
+        />
+        <p class="-mt-4 text-xs text-zinc-500">Mínimo 8 caracteres, con letras y números.</p>
+
+        <flux:input
+            wire:model="password_confirmation"
+            label="Confirmar contraseña"
+            type="password"
+            name="password_confirmation"
+            required
+            autocomplete="new-password"
+            placeholder="Repite la contraseña"
+        />
 
         <div class="flex items-center justify-end">
-            <flux:button type="submit" variant="primary" class="w-full">
-                {{ __('Create account') }}
-            </flux:button>
+            <flux:button type="submit" variant="primary" class="w-full">Crear cuenta</flux:button>
         </div>
     </form>
 
     <div class="space-x-1 text-center text-sm text-zinc-600 dark:text-zinc-400">
-        Already have an account?
-        <x-text-link href="{{ route('login') }}">Log in</x-text-link>
+        ¿Ya tienes cuenta?
+        <x-text-link href="{{ route('login') }}">Inicia sesión</x-text-link>
     </div>
 </div>
