@@ -93,17 +93,20 @@ new class extends Component {
         <section class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <div class="mb-4 flex items-center justify-between gap-4">
                 <h2 class="text-base font-semibold">Mis solicitudes</h2>
-                <flux:button size="sm" variant="primary" :href="route('home')">Ver mascotas</flux:button>
+                <div class="flex gap-2">
+                    <flux:button size="sm" :href="route('home')">Ver mascotas</flux:button>
+                    <flux:button size="sm" variant="primary" icon="plus" :href="route('solicitudes.create')" wire:navigate>Nueva solicitud</flux:button>
+                </div>
             </div>
 
             @forelse ($misSolicitudes as $solicitud)
-                <div class="flex items-center justify-between gap-4 border-t border-zinc-100 py-3 first:border-t-0 dark:border-zinc-800">
+                <a href="{{ route('solicitudes.show', $solicitud->id_solicitud) }}" wire:navigate class="flex items-center justify-between gap-4 border-t border-zinc-100 py-3 first:border-t-0 dark:border-zinc-800">
                     <div>
                         <p class="font-medium">{{ $solicitud->mascota }}</p>
                         <p class="text-xs text-zinc-500">{{ $solicitud->especie }} · {{ $this->fecha($solicitud->fecha_solicitud) }}</p>
                     </div>
                     <x-estado-badge :estado="$solicitud->estado" />
-                </div>
+                </a>
             @empty
                 <p class="py-6 text-center text-sm text-zinc-500">Aún no has enviado solicitudes de adopción.</p>
             @endforelse

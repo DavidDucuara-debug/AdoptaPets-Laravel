@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Mascota;
+use App\Models\Solicitud;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -37,6 +38,25 @@ Route::middleware(['auth'])->group(function () {
         ->whereNumber('id')
         ->can('create', Mascota::class)
         ->name('mascotas.edit');
+
+    // Módulo de solicitudes de adopción (CRUD + seguimiento del proceso).
+    Volt::route('solicitudes', 'solicitudes.index')
+        ->can('viewAny', Solicitud::class)
+        ->name('solicitudes.index');
+
+    Volt::route('solicitudes/crear', 'solicitudes.form')
+        ->can('create', Solicitud::class)
+        ->name('solicitudes.create');
+
+    Volt::route('solicitudes/{id}', 'solicitudes.show')
+        ->whereNumber('id')
+        ->can('viewAny', Solicitud::class)
+        ->name('solicitudes.show');
+
+    Volt::route('solicitudes/{id}/editar', 'solicitudes.form')
+        ->whereNumber('id')
+        ->can('viewAny', Solicitud::class)
+        ->name('solicitudes.edit');
 });
 
 require __DIR__.'/auth.php';

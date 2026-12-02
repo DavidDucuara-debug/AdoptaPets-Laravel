@@ -26,6 +26,18 @@ class Publicacion extends Model
         return ['fecha_publicacion' => 'datetime'];
     }
 
+    /** URL de la foto: acepta rutas subidas (storage) y URLs externas. */
+    public function getFotoUrlAttribute(): ?string
+    {
+        $ruta = $this->fotografia_principal;
+
+        if (! $ruta) {
+            return null;
+        }
+
+        return str_starts_with($ruta, 'http') ? $ruta : asset('storage/'.$ruta);
+    }
+
     public function mascota(): BelongsTo
     {
         return $this->belongsTo(Mascota::class, 'id_mascota', 'id_mascota');

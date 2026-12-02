@@ -2,8 +2,9 @@
 
 @php
     $color = match ($estado) {
-        'Disponible', 'Aprobada', 'Activa' => 'green',
+        'Disponible', 'Aprobada', 'Activa', 'Finalizado' => 'green',
         'En proceso', 'En revisión', 'Pendiente' => 'amber',
+        'En curso' => 'blue',
         'Rechazada' => 'red',
         default => 'zinc',
     };

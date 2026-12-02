@@ -74,5 +74,12 @@ return [
         'titulo' => 'título',
         'descripcion' => 'descripción',
         'foto' => 'foto',
+        'id_publicacion' => 'mascota',
+        'id_adoptante' => 'adoptante',
+        'motivo' => 'motivo',
+        'observaciones' => 'observaciones',
+        'motivoRechazo' => 'motivo del rechazo',
+        'obsProceso' => 'observaciones del seguimiento',
+        'id_resultado' => 'resultado de la entrevista',
     ],
 ];
