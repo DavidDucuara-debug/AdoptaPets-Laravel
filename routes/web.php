@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Mascota;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -17,6 +18,25 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
     Volt::route('settings/password', 'settings.password')->name('settings.password');
     Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+
+    // Módulo de mascotas (CRUD). "crear" va antes que {id} para no confundirse con él.
+    Volt::route('mascotas', 'mascotas.index')
+        ->can('viewAny', Mascota::class)
+        ->name('mascotas.index');
+
+    Volt::route('mascotas/crear', 'mascotas.form')
+        ->can('create', Mascota::class)
+        ->name('mascotas.create');
+
+    Volt::route('mascotas/{id}', 'mascotas.show')
+        ->whereNumber('id')
+        ->can('viewAny', Mascota::class)
+        ->name('mascotas.show');
+
+    Volt::route('mascotas/{id}/editar', 'mascotas.form')
+        ->whereNumber('id')
+        ->can('create', Mascota::class)
+        ->name('mascotas.edit');
 });
 
 require __DIR__.'/auth.php';
