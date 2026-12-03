@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ReporteController;
 use App\Models\Mascota;
 use App\Models\Solicitud;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,17 @@ Route::middleware(['auth'])->group(function () {
         ->whereNumber('id')
         ->can('viewAny', Solicitud::class)
         ->name('solicitudes.edit');
+
+    // Reportes (solo Administrador y Fundación; la regla está en AppServiceProvider).
+    Volt::route('reportes', 'reportes.index')
+        ->can('ver-reportes')
+        ->name('reportes.index');
+
+    Route::get('reportes/exportar/{tipo}/{formato}', [ReporteController::class, 'exportar'])
+        ->whereIn('tipo', ['adopciones', 'mascotas', 'solicitudes'])
+        ->whereIn('formato', ['pdf', 'xlsx'])
+        ->can('ver-reportes')
+        ->name('reportes.exportar');
 });
 
 require __DIR__.'/auth.php';
