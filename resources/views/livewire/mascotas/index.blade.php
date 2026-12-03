@@ -1,6 +1,8 @@
 <?php
 
+use App\Exceptions\ReglaDeNegocioException;
 use App\Models\Mascota;
+use App\Services\MascotaService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +57,7 @@ new class extends Component {
         Flux::modal('confirmar-eliminar')->show();
     }
 
-    public function eliminar(): void
+    public function eliminar(MascotaService $servicio): void
     {
         $mascota = Mascota::with('publicacion')->findOrFail($this->mascotaAEliminar);
 
@@ -63,30 +65,13 @@ new class extends Component {
 
         Flux::modal('confirmar-eliminar')->close();
 
-        $publicaciones = DB::table('publicacion')
-            ->where('id_mascota', $mascota->id_mascota)
-            ->pluck('id_publicacion');
-
-        $tieneSolicitudes = DB::table('solicitud_adopcion')->whereIn('id_publicacion', $publicaciones)->exists();
-        $tieneRegistros = DB::table('registro_clinico')->where('id_mascota', $mascota->id_mascota)->exists();
-
-        if ($tieneSolicitudes || $tieneRegistros) {
-            session()->flash('error', "No se puede eliminar a {$mascota->nombre} porque tiene solicitudes de adopción o registros clínicos. Si ya no está disponible, cámbiale el estado.");
-            $this->reset('mascotaAEliminar', 'nombreAEliminar');
-
-            return;
+        try {
+            $servicio->eliminar($mascota);
+            session()->flash('exito', "{$mascota->nombre} fue eliminada correctamente.");
+        } catch (ReglaDeNegocioException $e) {
+            session()->flash('error', $e->getMessage());
         }
 
-        $foto = $mascota->publicacion?->fotografia_principal;
-
-        // La publicación se elimina en cascada desde la base de datos.
-        DB::transaction(fn () => $mascota->delete());
-
-        if ($foto && ! str_starts_with($foto, 'http')) {
-            Storage::disk('public')->delete($foto);
-        }
-
-        session()->flash('exito', "{$mascota->nombre} fue eliminada correctamente.");
         $this->reset('mascotaAEliminar', 'nombreAEliminar');
     }
 

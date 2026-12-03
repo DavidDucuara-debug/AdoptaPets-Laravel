@@ -93,18 +93,21 @@ class Mascota extends Model
             ?? 'Sin origen registrado';
     }
 
+    /** Edad calculada desde la fecha de nacimiento ("8 meses", "4 años"); mismo criterio que usa la app móvil. */
     public function getEdadTextoAttribute(): string
     {
-        if ($this->edad === null) {
-            return '—';
+        if (! $this->fecha_nacimiento) {
+            return $this->edad ? $this->edad.($this->edad == 1 ? ' año' : ' años') : 'N/D';
         }
 
-        if ($this->edad === 0 && $this->fecha_nacimiento) {
-            $meses = max(1, (int) $this->fecha_nacimiento->diffInMonths(now()));
+        $meses = abs((int) $this->fecha_nacimiento->diffInMonths(now()));
 
-            return $meses.' '.($meses === 1 ? 'mes' : 'meses');
+        if ($meses < 12) {
+            return $meses.($meses == 1 ? ' mes' : ' meses');
         }
 
-        return $this->edad.' '.($this->edad === 1 ? 'año' : 'años');
+        $anios = intdiv($meses, 12);
+
+        return $anios.($anios == 1 ? ' año' : ' años');
     }
 }

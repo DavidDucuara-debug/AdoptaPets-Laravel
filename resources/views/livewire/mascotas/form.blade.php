@@ -2,6 +2,7 @@
 
 use App\Models\Fundacion;
 use App\Models\Mascota;
+use App\Services\MascotaService;
 use App\Models\Publicacion;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -73,107 +74,35 @@ new class extends Component {
         $this->fotoActualUrl = $mascota->foto_url;
     }
 
-    protected function reglas(): array
+    public function guardar(MascotaService $servicio): void
     {
-        return [
-            'nombre' => ['required', 'string', 'max:100'],
-            'especie' => ['required', 'in:'.implode(',', Mascota::ESPECIES)],
-            'raza' => ['nullable', 'string', 'max:100'],
-            'sexo' => ['required', 'in:'.implode(',', Mascota::SEXOS)],
-            'fecha_nacimiento' => ['nullable', 'date', 'before_or_equal:today'],
-            'edad' => ['nullable', 'integer', 'min:0', 'max:40'],
-            'tamano' => ['required', 'in:'.implode(',', Mascota::TAMANOS)],
-            'color' => ['nullable', 'string', 'max:50'],
-            'peso' => ['nullable', 'numeric', 'min:0', 'max:200'],
-            'estado_salud' => ['required', 'in:'.implode(',', Mascota::ESTADOS_SALUD)],
-            'esterilizado' => ['boolean'],
-            'fecha_rescate' => ['nullable', 'date', 'before_or_equal:today'],
-            'estado' => ['required', 'in:'.implode(',', Mascota::ESTADOS)],
-            'id_rescatista' => ['nullable', 'exists:rescatista,id_persona'],
-            'id_fundacion' => ['nullable', 'exists:fundacion,id_fundacion'],
-            'titulo' => ['nullable', 'string', 'max:150'],
-            'descripcion' => ['nullable', 'string', 'max:2000'],
+        $datos = $this->validate(MascotaService::reglas() + [
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ];
-    }
-
-    public function guardar(): void
-    {
-        $datos = $this->validate($this->reglas());
+        ]);
 
         if ($this->mascotaId) {
             $mascota = Mascota::with('publicacion')->findOrFail($this->mascotaId);
             Gate::authorize('update', $mascota);
         } else {
             Gate::authorize('create', Mascota::class);
-            $mascota = new Mascota;
+            $mascota = null;
         }
 
-        $hayErrores = false;
+        $errores = $servicio->errores($datos);
 
-        if ($datos['id_rescatista'] === '' && $datos['id_fundacion'] === '') {
-            $this->addError('id_rescatista', 'Indica el rescatista o la fundación de origen.');
-            $hayErrores = true;
+        foreach ($errores as $campo => $mensaje) {
+            $this->addError($campo, $mensaje);
         }
 
-        if ($datos['fecha_nacimiento'] === '' && $datos['edad'] === '') {
-            $this->addError('edad', 'Indica la edad o la fecha de nacimiento.');
-            $hayErrores = true;
-        }
-
-        if ($hayErrores) {
+        if ($errores !== []) {
             return;
         }
 
-        // Si hay fecha de nacimiento, la edad se calcula sola.
-        $edad = $datos['fecha_nacimiento'] !== ''
-            ? Carbon::parse($datos['fecha_nacimiento'])->age
-            : (int) $datos['edad'];
+        $guardada = $servicio->guardar($mascota, $datos, $this->foto);
 
-        $esNueva = ! $mascota->exists;
-
-        DB::transaction(function () use ($mascota, $datos, $edad) {
-            $mascota->fill([
-                'nombre' => trim($datos['nombre']),
-                'especie' => $datos['especie'],
-                'raza' => $datos['raza'] !== '' ? $datos['raza'] : null,
-                'edad' => $edad,
-                'sexo' => $datos['sexo'],
-                'fecha_nacimiento' => $datos['fecha_nacimiento'] !== '' ? $datos['fecha_nacimiento'] : null,
-                'tamano' => $datos['tamano'],
-                'color' => $datos['color'] !== '' ? $datos['color'] : null,
-                'peso' => $datos['peso'] !== '' ? $datos['peso'] : null,
-                'estado_salud' => $datos['estado_salud'],
-                'esterilizado' => $datos['esterilizado'],
-                'fecha_rescate' => $datos['fecha_rescate'] !== '' ? $datos['fecha_rescate'] : null,
-                'estado' => $datos['estado'],
-                'id_rescatista' => $datos['id_rescatista'] !== '' ? $datos['id_rescatista'] : null,
-                'id_fundacion' => $datos['id_fundacion'] !== '' ? $datos['id_fundacion'] : null,
-            ])->save();
-
-            $publicacion = $mascota->publicacion ?? new Publicacion(['id_mascota' => $mascota->id_mascota]);
-
-            $publicacion->fill([
-                'titulo' => trim($datos['titulo']) !== '' ? trim($datos['titulo']) : $mascota->nombre.' busca hogar',
-                'descripcion' => $datos['descripcion'] !== '' ? $datos['descripcion'] : null,
-                'estado' => Mascota::ESTADO_PUBLICACION[$datos['estado']],
-            ]);
-
-            if ($this->foto) {
-                $anterior = $publicacion->fotografia_principal;
-                $publicacion->fotografia_principal = $this->foto->store('mascotas', 'public');
-
-                if ($anterior && ! str_starts_with($anterior, 'http')) {
-                    Storage::disk('public')->delete($anterior);
-                }
-            }
-
-            $publicacion->save();
-        });
-
-        session()->flash('exito', $esNueva
-            ? "{$mascota->nombre} fue registrada correctamente."
-            : "Los datos de {$mascota->nombre} se actualizaron.");
+        session()->flash('exito', $mascota === null
+            ? "{$guardada->nombre} fue registrada correctamente."
+            : "Los datos de {$guardada->nombre} se actualizaron.");
 
         $this->redirectRoute('mascotas.index', navigate: true);
     }

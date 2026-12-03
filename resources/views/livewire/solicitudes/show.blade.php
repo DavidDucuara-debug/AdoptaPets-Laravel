@@ -1,8 +1,10 @@
 <?php
 
+use App\Exceptions\ReglaDeNegocioException;
 use App\Models\Mascota;
 use App\Models\ProcesoAdopcion;
 use App\Models\Solicitud;
+use App\Services\SolicitudService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -37,16 +39,20 @@ new class extends Component {
 
     /* ---------------- Acciones del adoptante ---------------- */
 
-    public function cancelarSolicitud(): void
+    public function cancelarSolicitud(SolicitudService $servicio): void
     {
         $solicitud = Solicitud::findOrFail($this->solicitudId);
 
         Gate::authorize('cancelar', $solicitud);
 
-        $solicitud->update(['estado' => Solicitud::CANCELADA]);
-
         Flux::modal('cancelar-solicitud')->close();
-        session()->flash('exito', 'Tu solicitud fue cancelada.');
+
+        try {
+            $servicio->cancelar($solicitud);
+            session()->flash('exito', 'Tu solicitud fue cancelada.');
+        } catch (ReglaDeNegocioException $e) {
+            session()->flash('error', $e->getMessage());
+        }
     }
 
     /* ---------------- Acciones del personal ---------------- */

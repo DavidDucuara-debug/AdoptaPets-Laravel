@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\Publicacion;
+use App\Exceptions\ReglaDeNegocioException;
 use App\Models\Solicitud;
-use Illuminate\Database\QueryException;
+use App\Services\SolicitudService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -47,7 +47,7 @@ new class extends Component {
         return Auth::user()->tieneRol('Administrador', 'Fundación');
     }
 
-    public function guardar(): void
+    public function guardar(SolicitudService $servicio): void
     {
         $reglas = [
             'motivo' => ['required', 'string', 'max:255'],
@@ -63,72 +63,32 @@ new class extends Component {
         }
 
         $datos = $this->validate($reglas);
-
-        // ---- Edición: solo cambian el motivo y las observaciones ----
-        if ($this->solicitudId) {
-            $solicitud = Solicitud::findOrFail($this->solicitudId);
-
-            Gate::authorize('update', $solicitud);
-
-            $solicitud->update([
-                'motivo' => trim($datos['motivo']),
-                'observaciones' => $datos['observaciones'] !== '' ? $datos['observaciones'] : null,
-            ]);
-
-            session()->flash('exito', 'La solicitud se actualizó.');
-            $this->redirectRoute('solicitudes.show', $solicitud->id_solicitud, navigate: true);
-
-            return;
-        }
-
-        // ---- Creación ----
-        Gate::authorize('create', Solicitud::class);
-
-        $idAdoptante = $this->esPersonal() ? (int) $datos['id_adoptante'] : (int) Auth::user()->id_persona;
-        $idPublicacion = (int) $datos['id_publicacion'];
-
-        $publicacion = Publicacion::with('mascota')->findOrFail($idPublicacion);
-
-        if ($publicacion->estado !== 'Activa' || $publicacion->mascota?->estado !== 'Disponible') {
-            $this->addError('id_publicacion', 'Esa mascota ya no está disponible para adopción.');
-
-            return;
-        }
-
-        $yaExiste = Solicitud::where('id_adoptante', $idAdoptante)
-            ->where('id_publicacion', $idPublicacion)
-            ->where('estado', Solicitud::EN_REVISION)
-            ->exists();
-
-        if ($yaExiste) {
-            $this->addError('id_publicacion', 'Ya hay una solicitud en revisión para esta mascota.');
-
-            return;
-        }
+        $observaciones = $datos['observaciones'] !== '' ? $datos['observaciones'] : null;
 
         try {
-            // Procedimiento oficial de la base: deja la solicitud "En revisión".
-            DB::statement('CALL sp_registrar_solicitud_adopcion(?, ?, ?, ?)', [
-                $idAdoptante,
-                $idPublicacion,
-                trim($datos['motivo']),
-                $datos['observaciones'] !== '' ? $datos['observaciones'] : null,
-            ]);
-        } catch (QueryException $e) {
-            // El trigger trg_validar_mascota_disponible responde con SQLSTATE 45000.
-            $mensaje = ($e->errorInfo[0] ?? null) === '45000'
-                ? ($e->errorInfo[2] ?? 'La mascota no está disponible.')
-                : 'No se pudo registrar la solicitud. Inténtalo de nuevo.';
+            if ($this->solicitudId) {
+                $solicitud = Solicitud::findOrFail($this->solicitudId);
 
-            $this->addError('id_publicacion', $mensaje);
+                Gate::authorize('update', $solicitud);
+
+                $servicio->actualizar($solicitud, $datos['motivo'], $observaciones);
+
+                session()->flash('exito', 'La solicitud se actualizó.');
+                $this->redirectRoute('solicitudes.show', $solicitud->id_solicitud, navigate: true);
+
+                return;
+            }
+
+            Gate::authorize('create', Solicitud::class);
+
+            $idAdoptante = $this->esPersonal() ? (int) $datos['id_adoptante'] : (int) Auth::user()->id_persona;
+
+            $creada = $servicio->crear($idAdoptante, (int) $datos['id_publicacion'], $datos['motivo'], $observaciones);
+        } catch (ReglaDeNegocioException $e) {
+            $this->addError($this->solicitudId ? 'motivo' : 'id_publicacion', $e->getMessage());
 
             return;
         }
-
-        $creada = Solicitud::where('id_adoptante', $idAdoptante)
-            ->where('id_publicacion', $idPublicacion)
-            ->latest('id_solicitud')
-            ->first();
 
         session()->flash('exito', 'Tu solicitud fue registrada y quedó en revisión.');
         $this->redirectRoute('solicitudes.show', $creada->id_solicitud, navigate: true);

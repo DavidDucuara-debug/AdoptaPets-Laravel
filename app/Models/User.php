@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * Usuario del sistema. Se mapea a la tabla `usuario` de la base
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
  */
 class User extends Authenticatable
 {
-    use Notifiable;
+    use HasApiTokens, Notifiable;
 
     protected $table = 'usuario';
 
@@ -104,6 +105,11 @@ class User extends Authenticatable
     public function tieneRol(string ...$nombres): bool
     {
         return $this->roles->pluck('nombre')->intersect($nombres)->isNotEmpty();
+    }
+
+    public function esAdoptante(): bool
+    {
+        return $this->tieneRol('Adoptante');
     }
 
     public function esAdministrador(): bool

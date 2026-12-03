@@ -1,6 +1,8 @@
 <?php
 
+use App\Exceptions\ReglaDeNegocioException;
 use App\Models\Solicitud;
+use App\Services\SolicitudService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +49,7 @@ new class extends Component {
         Flux::modal('confirmar-eliminar')->show();
     }
 
-    public function eliminar(): void
+    public function eliminar(SolicitudService $servicio): void
     {
         $solicitud = Solicitud::findOrFail($this->solicitudAEliminar);
 
@@ -55,17 +57,13 @@ new class extends Component {
 
         Flux::modal('confirmar-eliminar')->close();
 
-        // Una solicitud con proceso de adopción forma parte del historial y no se borra.
-        if (DB::table('proceso_adopcion')->where('id_solicitud', $solicitud->id_solicitud)->exists()) {
-            session()->flash('error', 'No se puede eliminar una solicitud que ya tiene un proceso de adopción. Forma parte del historial.');
-            $this->reset('solicitudAEliminar', 'etiquetaAEliminar');
-
-            return;
+        try {
+            $servicio->eliminar($solicitud);
+            session()->flash('exito', 'La solicitud fue eliminada.');
+        } catch (ReglaDeNegocioException $e) {
+            session()->flash('error', $e->getMessage());
         }
 
-        $solicitud->delete();
-
-        session()->flash('exito', 'La solicitud fue eliminada.');
         $this->reset('solicitudAEliminar', 'etiquetaAEliminar');
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -36,6 +37,13 @@ class Publicacion extends Model
         }
 
         return str_starts_with($ruta, 'http') ? $ruta : asset('storage/'.$ruta);
+    }
+
+    /** Publicaciones activas cuya mascota sigue disponible: el catálogo público. */
+    public function scopeDisponibles(Builder $consulta): Builder
+    {
+        return $consulta->where('estado', 'Activa')
+            ->whereHas('mascota', fn ($m) => $m->where('estado', 'Disponible'));
     }
 
     public function mascota(): BelongsTo
