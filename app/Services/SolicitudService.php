@@ -19,7 +19,7 @@ class SolicitudService
         if (! DB::table('adoptante')->where('id_persona', $idAdoptante)->exists()) {
             throw new ReglaDeNegocioException('Esta cuenta no está registrada como adoptante, por eso no puede enviar solicitudes.', 403);
         }
-        
+
         $publicacion = Publicacion::with('mascota')->find($idPublicacion);
 
         if (! $publicacion || $publicacion->estado !== 'Activa' || $publicacion->mascota?->estado !== 'Disponible') {

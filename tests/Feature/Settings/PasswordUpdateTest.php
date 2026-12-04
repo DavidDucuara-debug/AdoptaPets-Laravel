@@ -2,49 +2,54 @@
 
 namespace Tests\Feature\Settings;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Volt\Volt;
+use Tests\Concerns\CreaDatos;
 use Tests\TestCase;
 
 class PasswordUpdateTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreaDatos;
 
-    public function test_password_can_be_updated(): void
+    public function test_la_contrasena_se_puede_cambiar(): void
     {
-        $user = User::factory()->create([
-            'password' => Hash::make('password'),
-        ]);
+        $usuario = $this->crearUsuario();
+        $this->actingAs($usuario);
 
-        $this->actingAs($user);
+        Volt::test('settings.password')
+            ->set('current_password', self::CLAVE)
+            ->set('password', 'Nueva1234')
+            ->set('password_confirmation', 'Nueva1234')
+            ->call('updatePassword')
+            ->assertHasNoErrors();
 
-        $response = Volt::test('settings.password')
-            ->set('current_password', 'password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
-
-        $response->assertHasNoErrors();
-
-        $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertTrue(Hash::check('Nueva1234', $usuario->refresh()->contrasena));
     }
 
-    public function test_correct_password_must_be_provided_to_update_password(): void
+    public function test_hay_que_indicar_la_contrasena_actual_correcta(): void
     {
-        $user = User::factory()->create([
-            'password' => Hash::make('password'),
-        ]);
+        $usuario = $this->crearUsuario();
+        $this->actingAs($usuario);
 
-        $this->actingAs($user);
+        Volt::test('settings.password')
+            ->set('current_password', 'equivocada1')
+            ->set('password', 'Nueva1234')
+            ->set('password_confirmation', 'Nueva1234')
+            ->call('updatePassword')
+            ->assertHasErrors(['current_password']);
 
-        $response = Volt::test('settings.password')
-            ->set('current_password', 'wrong-password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
+        $this->assertTrue(Hash::check(self::CLAVE, $usuario->refresh()->contrasena));
+    }
 
-        $response->assertHasErrors(['current_password']);
+    public function test_la_nueva_contrasena_debe_ser_segura(): void
+    {
+        $this->actingAs($this->crearUsuario());
+
+        Volt::test('settings.password')
+            ->set('current_password', self::CLAVE)
+            ->set('password', 'sinnumeros')
+            ->set('password_confirmation', 'sinnumeros')
+            ->call('updatePassword')
+            ->assertHasErrors(['password']);
     }
 }

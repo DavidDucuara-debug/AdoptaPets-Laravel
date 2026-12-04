@@ -2,57 +2,149 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Volt\Volt as LivewireVolt;
+use Livewire\Volt\Volt;
+use Tests\Concerns\CreaDatos;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreaDatos;
 
-    public function test_login_screen_can_be_rendered(): void
+    public function test_la_pantalla_de_login_se_muestra(): void
     {
-        $response = $this->get('/login');
-
-        $response->assertStatus(200);
+        $this->get('/login')->assertOk();
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_un_adoptante_inicia_sesion_y_llega_al_catalogo(): void
     {
-        $user = User::factory()->create();
+        $usuario = $this->crearUsuario('Adoptante');
 
-        $response = LivewireVolt::test('auth.login')
-            ->set('email', $user->email)
-            ->set('password', 'password')
-            ->call('login');
+        Volt::test('auth.login')
+            ->set('email', $usuario->email)
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('catalogo', absolute: false));
 
-        $response
+        $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_el_personal_inicia_sesion_y_llega_al_panel(): void
+    {
+        $administrador = $this->crearUsuario('Administrador');
+
+        Volt::test('auth.login')
+            ->set('email', $administrador->email)
+            ->set('password', self::CLAVE)
+            ->call('login')
             ->assertHasNoErrors()
             ->assertRedirect(route('dashboard', absolute: false));
 
-        $this->assertAuthenticated();
+        $this->assertAuthenticatedAs($administrador);
     }
 
-    public function test_users_can_not_authenticate_with_invalid_password(): void
+    public function test_el_correo_se_busca_sin_importar_mayusculas(): void
     {
-        $user = User::factory()->create();
+        $usuario = $this->crearUsuario();
 
-        $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
+        Volt::test('auth.login')
+            ->set('email', strtoupper($usuario->email))
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertHasNoErrors();
+
+        $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_una_contrasena_incorrecta_no_permite_entrar(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        Volt::test('auth.login')
+            ->set('email', $usuario->email)
+            ->set('password', 'incorrecta123')
+            ->call('login')
+            ->assertHasErrors(['email']);
 
         $this->assertGuest();
     }
 
-    public function test_users_can_logout(): void
+    public function test_un_correo_inexistente_no_permite_entrar(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->post('/logout');
+        Volt::test('auth.login')
+            ->set('email', 'no.existe@correo.test')
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertHasErrors(['email']);
 
         $this->assertGuest();
-        $response->assertRedirect('/');
+    }
+
+    public function test_una_cuenta_inactiva_no_puede_entrar(): void
+    {
+        $usuario = $this->crearUsuario('Adoptante', 'Inactivo');
+
+        Volt::test('auth.login')
+            ->set('email', $usuario->email)
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertHasErrors(['email']);
+
+        $this->assertGuest();
+    }
+
+    public function test_tras_cinco_intentos_fallidos_se_bloquea_el_acceso(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        for ($i = 0; $i < 5; $i++) {
+            Volt::test('auth.login')
+                ->set('email', $usuario->email)
+                ->set('password', 'incorrecta123')
+                ->call('login')
+                ->assertHasErrors(['email']);
+        }
+
+        // Ni siquiera la contraseña correcta funciona mientras dure el bloqueo.
+        Volt::test('auth.login')
+            ->set('email', $usuario->email)
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertHasErrors(['email']);
+
+        $this->assertGuest();
+    }
+
+    public function test_si_venia_de_solicitar_adopcion_vuelve_al_formulario(): void
+    {
+        $usuario = $this->crearUsuario();
+        $destino = url('/solicitudes/crear?publicacion=7');
+
+        session(['url.intended' => $destino]);
+
+        Volt::test('auth.login')
+            ->set('email', $usuario->email)
+            ->set('password', self::CLAVE)
+            ->call('login')
+            ->assertRedirect($destino);
+    }
+
+    public function test_un_visitante_es_enviado_al_login_al_pedir_el_panel(): void
+    {
+        $this->get('/dashboard')->assertRedirectToRoute('login');
+    }
+
+    public function test_un_visitante_es_enviado_al_login_al_solicitar_adopcion(): void
+    {
+        $this->get(route('solicitudes.create'))->assertRedirectToRoute('login');
+    }
+
+    public function test_el_usuario_puede_cerrar_sesion(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        $this->actingAs($usuario)->post('/logout')->assertRedirect('/');
+
+        $this->assertGuest();
     }
 }

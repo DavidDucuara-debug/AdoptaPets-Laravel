@@ -13,7 +13,26 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    environment: Testing
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ''
 
     steps:
       - name: Checkout
@@ -23,8 +42,8 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: 8.4
+          extensions: mbstring, pdo_mysql, gd, zip, dom, xml
           tools: composer:v2
-          coverage: xdebug
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -33,10 +52,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Node Dependencies
-        run: npm i
-
-      - name: Create SQLite Database
-        run: touch database/database.sqlite
+        run: npm ci
 
       - name: Install Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -50,5 +66,16 @@ jobs:
       - name: Build Assets
         run: npm run build
 
+      - name: Create Test Database from project SQL
+        run: |
+          sed 's/adopcion_mascotas/adopcion_mascotas_test/g' database/sql/adopcion_mascotas.sql | mysql -h 127.0.0.1 -u root
+
+      - name: Run Migrations
+        run: php artisan migrate --force
+        env:
+          DB_DATABASE: adopcion_mascotas_test
+
       - name: Run Tests
         run: ./vendor/bin/phpunit
+        env:
+          DB_DATABASE: adopcion_mascotas_test

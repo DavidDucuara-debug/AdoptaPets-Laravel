@@ -2,88 +2,80 @@
 
 namespace Tests\Feature\Settings;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
+use Tests\Concerns\CreaDatos;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreaDatos;
 
-    public function test_profile_page_is_displayed(): void
+    public function test_la_pagina_de_perfil_se_muestra(): void
     {
-        $this->actingAs($user = User::factory()->create());
+        $this->actingAs($this->crearUsuario());
 
         $this->get('/settings/profile')->assertOk();
     }
 
-    public function test_profile_information_can_be_updated(): void
+    public function test_un_visitante_no_puede_ver_el_perfil(): void
     {
-        $user = User::factory()->create();
-
-        $this->actingAs($user);
-
-        $response = Volt::test('settings.profile')
-            ->set('name', 'Test User')
-            ->set('email', 'test@example.com')
-            ->call('updateProfileInformation');
-
-        $response->assertHasNoErrors();
-
-        $user->refresh();
-
-        $this->assertEquals('Test User', $user->name);
-        $this->assertEquals('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->get('/settings/profile')->assertRedirectToRoute('login');
     }
 
-    public function test_email_verification_status_is_unchanged_when_email_address_is_unchanged(): void
+    public function test_los_datos_personales_se_actualizan(): void
     {
-        $user = User::factory()->create();
+        $usuario = $this->crearUsuario();
+        $this->actingAs($usuario);
 
-        $this->actingAs($user);
+        Volt::test('settings.profile')
+            ->set('nombre', 'Ana María')
+            ->set('apellido', 'Gómez')
+            ->set('email', 'actualizado.'.uniqid().'@correo.test')
+            ->set('telefono', '3109998877')
+            ->set('direccion', 'Calle 10 # 20-30')
+            ->set('ciudad', 'Cali')
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors();
 
-        $response = Volt::test('settings.profile')
-            ->set('name', 'Test User')
-            ->set('email', $user->email)
-            ->call('updateProfileInformation');
+        $persona = $usuario->persona()->first();
 
-        $response->assertHasNoErrors();
-
-        $this->assertNotNull($user->refresh()->email_verified_at);
+        $this->assertSame('Ana María', $persona->nombre);
+        $this->assertSame('Gómez', $persona->apellido);
+        $this->assertSame('3109998877', $persona->telefono);
+        $this->assertSame('Cali', $persona->ciudad);
     }
 
-    public function test_user_can_delete_their_account(): void
+    public function test_se_puede_conservar_el_mismo_correo(): void
     {
-        $user = User::factory()->create();
+        $usuario = $this->crearUsuario();
+        $this->actingAs($usuario);
 
-        $this->actingAs($user);
-
-        $response = Volt::test('settings.delete-user-form')
-            ->set('password', 'password')
-            ->call('deleteUser');
-
-        $response
-            ->assertHasNoErrors()
-            ->assertRedirect('/');
-
-        $this->assertNull($user->fresh());
-        $this->assertFalse(auth()->check());
+        Volt::test('settings.profile')
+            ->set('nombre', 'Nuevo nombre')
+            ->set('email', $usuario->email)
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors();
     }
 
-    public function test_correct_password_must_be_provided_to_delete_account(): void
+    public function test_no_se_puede_usar_el_correo_de_otra_persona(): void
     {
-        $user = User::factory()->create();
+        $otra = $this->crearUsuario();
+        $usuario = $this->crearUsuario();
+        $this->actingAs($usuario);
 
-        $this->actingAs($user);
+        Volt::test('settings.profile')
+            ->set('email', $otra->email)
+            ->call('updateProfileInformation')
+            ->assertHasErrors(['email']);
+    }
 
-        $response = Volt::test('settings.delete-user-form')
-            ->set('password', 'wrong-password')
-            ->call('deleteUser');
+    public function test_el_nombre_es_obligatorio(): void
+    {
+        $this->actingAs($this->crearUsuario());
 
-        $response->assertHasErrors(['password']);
-
-        $this->assertNotNull($user->fresh());
+        Volt::test('settings.profile')
+            ->set('nombre', '')
+            ->call('updateProfileInformation')
+            ->assertHasErrors(['nombre']);
     }
 }
