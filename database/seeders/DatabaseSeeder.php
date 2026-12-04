@@ -8,10 +8,10 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Los datos base vienen de adopcion_mascotas.sql.
-     * Aquí irán los seeders de datos de demostración (mascotas, publicaciones).
+     * Aquí se agregan las mascotas de demostración del catálogo público.
      */
     public function run(): void
     {
-        //
+        $this->call(MascotasDemoSeeder::class);
     }
 }

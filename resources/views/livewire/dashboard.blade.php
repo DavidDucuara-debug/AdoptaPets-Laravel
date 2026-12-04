@@ -94,7 +94,7 @@ new class extends Component {
             <div class="mb-4 flex items-center justify-between gap-4">
                 <h2 class="text-base font-semibold">Mis solicitudes</h2>
                 <div class="flex gap-2">
-                    <flux:button size="sm" :href="route('home')">Ver mascotas</flux:button>
+                    <flux:button size="sm" :href="route('catalogo')" wire:navigate>Ver mascotas</flux:button>
                     <flux:button size="sm" variant="primary" icon="plus" :href="route('solicitudes.create')" wire:navigate>Nueva solicitud</flux:button>
                 </div>
             </div>

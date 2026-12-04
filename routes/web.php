@@ -6,9 +6,14 @@ use App\Models\Solicitud;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+// Sitio público: portada, catálogo y ficha de cada mascota disponible.
+Volt::route('/', 'publico.inicio')->name('home');
+
+Volt::route('mascotas-disponibles', 'publico.catalogo')->name('catalogo');
+
+Volt::route('mascotas-disponibles/{id}', 'publico.mascota')
+    ->whereNumber('id')
+    ->name('catalogo.show');
 
 Volt::route('dashboard', 'dashboard')
     ->middleware(['auth'])
