@@ -5,8 +5,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use App\Support\DestinoPendiente;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Volt\Component;
 
@@ -16,6 +18,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
     #[Validate('required|string')]
     public string $password = '';
+
+    #[Locked]
+    public string $mensajeAdopcion = '';
+
+    public function mount(): void
+    {
+        $this->mensajeAdopcion = DestinoPendiente::mensaje();
+    }
 
     /**
      * Procesa el intento de inicio de sesión.
@@ -39,7 +49,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
         Auth::user()->forceFill(['ultimo_acceso' => now()])->save();
 
-        $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
+        $this->redirectIntended(default: Auth::user()->rutaInicio(), navigate: true);
     }
 
     /**
@@ -71,6 +81,10 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
 <div class="flex flex-col gap-6">
     <x-auth-header title="Inicia sesión" description="Ingresa tu correo y contraseña para continuar" />
+
+    @if ($mensajeAdopcion)
+        <x-aviso>{{ $mensajeAdopcion }}</x-aviso>
+    @endif
 
     <x-auth-session-status class="text-center" :status="session('status')" />
 

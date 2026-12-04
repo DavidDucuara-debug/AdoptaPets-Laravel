@@ -1,11 +1,12 @@
 @php
     $usuario = auth()->user();
+    $esPersonal = $usuario->esPersonal();
 
     // Cada módulo aparece solo cuando su ruta existe y el rol tiene permiso.
     $modulos = collect([
         ['etiqueta' => 'Mascotas', 'icono' => 'heart', 'ruta' => 'mascotas.index', 'activa' => 'mascotas.*',
             'roles' => ['Administrador', 'Rescatista', 'Veterinario', 'Fundación']],
-        ['etiqueta' => 'Solicitudes', 'icono' => 'clipboard-document-list', 'ruta' => 'solicitudes.index', 'activa' => 'solicitudes.*',
+        ['etiqueta' => $esPersonal ? 'Solicitudes' : 'Mis solicitudes', 'icono' => 'clipboard-document-list', 'ruta' => 'solicitudes.index', 'activa' => 'solicitudes.*',
             'roles' => ['Administrador', 'Fundación', 'Adoptante']],
         ['etiqueta' => 'Reportes', 'icono' => 'chart-bar', 'ruta' => 'reportes.index', 'activa' => 'reportes.*',
             'roles' => ['Administrador', 'Fundación']],
@@ -26,11 +27,11 @@
 
             <flux:navlist variant="outline">
                 <flux:navlist.group heading="General" class="grid">
-                    <flux:navlist.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>Panel</flux:navlist.item>
+                    <flux:navlist.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>{{ $esPersonal ? 'Panel' : 'Mi cuenta' }}</flux:navlist.item>
                 </flux:navlist.group>
 
                 @if ($modulos->isNotEmpty())
-                    <flux:navlist.group heading="Gestión" class="grid">
+                    <flux:navlist.group :heading="$esPersonal ? 'Gestión' : 'Mi adopción'" class="grid">
                         @foreach ($modulos as $modulo)
                             <flux:navlist.item
                                 :icon="$modulo['icono']"
@@ -46,6 +47,9 @@
             <flux:spacer />
 
             <flux:navlist variant="outline">
+                @unless ($esPersonal)
+                    <flux:navlist.item icon="heart" :href="route('catalogo')" wire:navigate>Ver mascotas</flux:navlist.item>
+                @endunless
                 <flux:navlist.item icon="globe-alt" :href="route('home')">Sitio público</flux:navlist.item>
             </flux:navlist>
 

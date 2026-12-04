@@ -15,6 +15,8 @@
                     {{ $slot }}
                 </div>
             </div>
+
+            <a href="{{ route('home') }}" wire:navigate class="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white">Volver al sitio</a>
         </div>
         @fluxScripts
     </body>

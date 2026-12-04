@@ -4,8 +4,10 @@ use App\Actions\Auth\RegistrarAdoptante;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use App\Support\DestinoPendiente;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
 new #[Layout('components.layouts.auth')] class extends Component {
@@ -15,6 +17,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
     public string $telefono = '';
     public string $password = '';
     public string $password_confirmation = '';
+
+    #[Locked]
+    public string $mensajeAdopcion = '';
+
+    public function mount(): void
+    {
+        $this->mensajeAdopcion = DestinoPendiente::mensaje();
+    }
 
     /**
      * Procesa el registro de un nuevo adoptante.
@@ -36,12 +46,19 @@ new #[Layout('components.layouts.auth')] class extends Component {
         Auth::login($usuario);
         Session::regenerate();
 
-        $this->redirect(route('dashboard', absolute: false), navigate: true);
+        session()->flash('exito', "¡Bienvenido a ADOPTAPETS, {$usuario->persona->nombre}! Ya puedes elegir una mascota y enviar tu solicitud.");
+
+        // Quien se registra para adoptar llega al catálogo (o al formulario que había iniciado), no a un panel de gestión.
+        $this->redirectIntended(default: $usuario->rutaInicio(), navigate: true);
     }
 }; ?>
 
 <div class="flex flex-col gap-6">
     <x-auth-header title="Crea tu cuenta" description="Regístrate para solicitar la adopción de una mascota" />
+
+    @if ($mensajeAdopcion)
+        <x-aviso>{{ $mensajeAdopcion }}</x-aviso>
+    @endif
 
     <x-auth-session-status class="text-center" :status="session('status')" />
 

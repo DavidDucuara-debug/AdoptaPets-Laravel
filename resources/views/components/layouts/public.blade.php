@@ -19,7 +19,7 @@
 
                 <div class="hidden items-center gap-2 md:flex">
                     @auth
-                        <flux:button variant="primary" :href="route('dashboard')">Ir al panel</flux:button>
+                        <x-menu-usuario-publico />
                     @else
                         <flux:button :href="route('login')">Iniciar sesión</flux:button>
                         <flux:button variant="primary" :href="route('register')">Registrarse</flux:button>
@@ -39,7 +39,17 @@
                 </nav>
                 <div class="mt-3 flex flex-col gap-2">
                     @auth
-                        <flux:button variant="primary" :href="route('dashboard')">Ir al panel</flux:button>
+                        @if (auth()->user()->esPersonal())
+                            <flux:button variant="primary" :href="route('dashboard')">Ir al panel</flux:button>
+                        @endif
+                        @can('viewAny', \App\Models\Solicitud::class)
+                            <flux:button :href="route('solicitudes.index')">{{ auth()->user()->esPersonal() ? 'Solicitudes' : 'Mis solicitudes' }}</flux:button>
+                        @endcan
+                        <flux:button :href="route('settings.profile')">Mi perfil</flux:button>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <flux:button type="submit" class="w-full">Cerrar sesión</flux:button>
+                        </form>
                     @else
                         <flux:button :href="route('login')">Iniciar sesión</flux:button>
                         <flux:button variant="primary" :href="route('register')">Registrarse</flux:button>
@@ -49,6 +59,12 @@
         </header>
 
         <main>
+            @if (session('exito') || session('error'))
+                <div class="mx-auto max-w-6xl px-5 pt-5">
+                    <x-flash />
+                </div>
+            @endif
+
             {{ $slot }}
         </main>
 

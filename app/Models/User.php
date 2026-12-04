@@ -107,6 +107,20 @@ class User extends Authenticatable
         return $this->roles->pluck('nombre')->intersect($nombres)->isNotEmpty();
     }
 
+    /** Personal de la fundación: gestiona la plataforma desde el panel. */
+    public function esPersonal(): bool
+    {
+        return $this->tieneRol('Administrador', 'Fundación', 'Rescatista', 'Veterinario');
+    }
+
+    /** Página a la que llega al iniciar sesión: el personal, a su panel; quien adopta, al catálogo. */
+    public function rutaInicio(): string
+    {
+        return $this->esPersonal()
+            ? route('dashboard', absolute: false)
+            : route('catalogo', absolute: false);
+    }
+
     public function esAdoptante(): bool
     {
         return $this->tieneRol('Adoptante');
